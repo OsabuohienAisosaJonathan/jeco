@@ -3,9 +3,6 @@
 -- Database Schema
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS atm_fraud_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE atm_fraud_db;
-
 -- ------------------------------------------------------------
 -- Users (System Administrators / Analysts)
 -- ------------------------------------------------------------
