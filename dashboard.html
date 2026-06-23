@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — ATM Fraud Detection System</title>
+  <meta name="description" content="Real-time ATM fraud detection dashboard with KPI metrics and transaction monitoring">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🛡️</div>
+    <div class="sidebar-brand-text">
+      <div class="title">ATM FraudGuard</div>
+      <div class="subtitle">Detection System</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="dashboard.html" class="nav-item active"><span class="nav-item-icon">📊</span>Dashboard</a>
+    <a href="transactions.html" class="nav-item"><span class="nav-item-icon">💳</span>Transactions</a>
+    <a href="alerts.html" class="nav-item"><span class="nav-item-icon">🚨</span>Fraud Alerts<span class="nav-badge" id="alert-badge" style="display:none"></span></a>
+    <a href="analysis.html" class="nav-item"><span class="nav-item-icon">🧠</span>Model Analysis</a>
+    <a href="predict.html" class="nav-item"><span class="nav-item-icon">⚡</span>Live Detection</a>
+    <div class="nav-section-label" style="margin-top:1rem">Account</div>
+    <a href="index.html" class="nav-item" id="signout-btn"><span class="nav-item-icon">🚪</span>Sign Out</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>API: <span id="api-status">Checking…</span>
+  </div>
+</aside>
+
+<!-- Main -->
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Overview Dashboard</div>
+      <div class="topbar-subtitle" id="last-updated">Loading data…</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" id="refreshBtn" onclick="loadDashboard()">↻ Refresh</button>
+      <div class="avatar">AD</div>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card" style="--kpi-color:var(--primary);--kpi-bg:var(--primary-dim)">
+        <div class="kpi-top">
+          <div class="kpi-icon">💳</div>
+          <span class="kpi-change up">↑ Live</span>
+        </div>
+        <div class="kpi-value" id="kpi-total">—</div>
+        <div class="kpi-label">Total Transactions</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:var(--accent-red);--kpi-bg:rgba(239,68,68,0.1)">
+        <div class="kpi-top">
+          <div class="kpi-icon">⚠️</div>
+          <span class="kpi-change down" id="kpi-rate-badge">—</span>
+        </div>
+        <div class="kpi-value text-red" id="kpi-fraud">—</div>
+        <div class="kpi-label">Fraud Detected</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:var(--accent-red);--kpi-bg:rgba(239,68,68,0.08)">
+        <div class="kpi-top">
+          <div class="kpi-icon">🚫</div>
+          <span class="kpi-change" style="background:rgba(239,68,68,0.15);color:var(--accent-red)">Blocked</span>
+        </div>
+        <div class="kpi-value text-red" id="kpi-blocked">—</div>
+        <div class="kpi-label">Transactions Blocked</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:var(--accent-amber);--kpi-bg:rgba(245,158,11,0.1)">
+        <div class="kpi-top">
+          <div class="kpi-icon">📋</div>
+          <span class="kpi-change" style="background:rgba(245,158,11,0.15);color:var(--accent-amber)">Open</span>
+        </div>
+        <div class="kpi-value" style="color:var(--accent-amber)" id="kpi-alerts">—</div>
+        <div class="kpi-label">Open Alerts</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:var(--accent-green);--kpi-bg:rgba(16,185,129,0.1)">
+        <div class="kpi-top">
+          <div class="kpi-icon">🏆</div>
+          <span class="kpi-change up">Best</span>
+        </div>
+        <div class="kpi-value text-green" id="kpi-accuracy">—</div>
+        <div class="kpi-label">Best Model Accuracy</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="charts-grid" style="margin-bottom:1.5rem">
+      <div class="card">
+        <div class="card-header">
+          <h3>📈 Monthly Fraud Trend</h3>
+          <span style="font-size:0.75rem;color:var(--text-muted)">Last 12 months</span>
+        </div>
+        <div class="card-body">
+          <div class="chart-container"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>🎯 Fraud Type Breakdown</h3>
+        </div>
+        <div class="card-body">
+          <div class="chart-container" style="height:230px"><canvas id="typeChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+      <!-- Live Feed -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🔴 Live Transaction Feed</h3>
+          <span class="badge badge-fraud" style="animation:badge-pulse 1.5s infinite">● LIVE</span>
+        </div>
+        <div class="card-body" style="padding:0.75rem 1.25rem">
+          <div class="live-feed" id="liveFeed">
+            <div style="color:var(--text-muted);text-align:center;padding:2rem">Loading transactions…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Performance Preview -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🧠 Algorithm Performance</h3>
+          <a href="analysis.html" class="btn btn-ghost btn-sm">Full Analysis →</a>
+        </div>
+        <div class="card-body">
+          <table class="data-table metrics-table" id="metricsPreview">
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>Accuracy</th>
+                <th>F1-Score</th>
+                <th>AUC-ROC</th>
+              </tr>
+            </thead>
+            <tbody id="metricsBody">
+              <tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Loading metrics…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /page-body -->
+</div><!-- /main-content -->
+
+<script src="js/api.js"></script>
+<script src="js/main.js?v=1.0.1"></script>
+<script>
+// Auth check
+const user = sessionStorage.getItem('atm_user');
+if (!user) location.href = 'index.html';
+document.getElementById('signout-btn').addEventListener('click', () => { sessionStorage.clear(); });
+
+// Chart defaults
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 11;
+
+let trendChart, typeChart;
+const BLUE = 'rgba(59,130,246,0.8)';
+const RED  = 'rgba(239,68,68,0.85)';
+
+async function loadDashboard() {
+  try {
+    const [stats, metrics, txData] = await Promise.all([
+      Api.dashboardStats(),
+      Api.getMetrics(),
+      Api.getTransactions(1, 20),
+    ]);
+
+    // KPIs
+    animEl('kpi-total',    stats.total_transactions);
+    animEl('kpi-fraud',    stats.fraud_detected);
+    animEl('kpi-blocked',  stats.transactions_blocked);
+    animEl('kpi-alerts',   stats.open_alerts);
+    document.getElementById('kpi-rate-badge').textContent = stats.fraud_rate + '% rate';
+
+    const best = stats.best_model;
+    if (best) {
+      document.getElementById('kpi-accuracy').textContent = (best.accuracy * 100).toFixed(1) + '%';
+    }
+
+    document.getElementById('last-updated').textContent =
+      'Last updated: ' + new Date().toLocaleTimeString();
+
+    // Badge
+    const badge = document.getElementById('alert-badge');
+    if (stats.open_alerts > 0) { badge.textContent = stats.open_alerts; badge.style.display = ''; }
+
+    // Trend chart
+    const months = stats.monthly_trend.map(m => m.month);
+    const totals = stats.monthly_trend.map(m => m.total);
+    const frauds = stats.monthly_trend.map(m => m.fraud);
+    renderTrendChart(months, totals, frauds);
+
+    // Type donut
+    renderTypeChart(stats.fraud_by_type);
+
+    // Metrics table
+    renderMetricsPreview(metrics);
+
+    // Live feed
+    renderLiveFeed(txData.data);
+
+  } catch (err) {
+    console.error(err);
+    showOfflineState();
+  }
+}
+
+function animEl(id, val) {
+  const el = document.getElementById(id);
+  if (el) animateCounter(el, val);
+}
+
+function renderTrendChart(months, totals, frauds) {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Total Transactions',
+          data: totals,
+          borderColor: BLUE,
+          backgroundColor: 'rgba(59,130,246,0.08)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+        },
+        {
+          label: 'Fraudulent',
+          data: frauds,
+          borderColor: RED,
+          backgroundColor: 'rgba(239,68,68,0.08)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 10, padding: 12 } } },
+      scales: {
+        x: { grid: { color: 'rgba(30,60,120,0.2)' } },
+        y: { grid: { color: 'rgba(30,60,120,0.2)' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderTypeChart(byType) {
+  const ctx = document.getElementById('typeChart').getContext('2d');
+  if (typeChart) typeChart.destroy();
+  const labels = byType.map(b => b.fraud_type);
+  const values = byType.map(b => b.count);
+  const COLORS = ['#ef4444','#f59e0b','#8b5cf6','#06b6d4','#3b82f6'];
+  typeChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: COLORS,
+        borderColor: 'var(--bg-card)',
+        borderWidth: 3,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function renderMetricsPreview(metrics) {
+  const tbody = document.getElementById('metricsBody');
+  if (!metrics || !metrics.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">No metrics — train models first</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = metrics.map((m, i) => `
+    <tr class="${i===0?'best-row':''}">
+      <td style="font-weight:600;color:var(--text-primary)">${m.algorithm}</td>
+      <td style="color:var(--accent-green)">${(m.accuracy*100).toFixed(2)}%</td>
+      <td style="color:var(--primary)">${(m.f1_score*100).toFixed(2)}%</td>
+      <td style="color:var(--accent-cyan)">${(m.auc_roc*100).toFixed(2)}%</td>
+    </tr>`).join('');
+}
+
+function renderLiveFeed(transactions) {
+  const feed = document.getElementById('liveFeed');
+  feed.innerHTML = transactions.slice(0, 12).map(tx => {
+    const isFraud = tx.is_fraud;
+    return `
+      <div class="feed-item">
+        <div class="feed-dot ${isFraud?'fraud':'legit'}"></div>
+        <div class="feed-item-info">
+          <div class="feed-item-ref">${tx.transaction_ref}</div>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <span class="feed-item-amount">${fmtAmt(tx.amount)}</span>
+            ${isFraud ? `<span class="badge badge-fraud" style="font-size:0.6rem">FRAUD</span>` : ''}
+          </div>
+          <div class="feed-item-loc">${tx.atm_location}</div>
+        </div>
+        <div class="feed-item-time">${timeAgo(tx.transaction_time)}</div>
+      </div>`;
+  }).join('');
+}
+
+function showOfflineState() {
+  document.getElementById('kpi-total').textContent = 'N/A';
+  document.getElementById('kpi-fraud').textContent = 'N/A';
+  document.getElementById('kpi-blocked').textContent = 'N/A';
+  document.getElementById('kpi-alerts').textContent = 'N/A';
+  document.getElementById('kpi-accuracy').textContent = 'N/A';
+  document.getElementById('last-updated').textContent = '⚠ API offline — start Flask server';
+  document.getElementById('metricsBody').innerHTML =
+    `<tr><td colspan="4" style="text-align:center;color:var(--accent-red)">API offline</td></tr>`;
+  document.getElementById('liveFeed').innerHTML =
+    `<div style="color:var(--accent-amber);text-align:center;padding:2rem">⚠ Flask API not running<br><small>Start with: python api/app.py</small></div>`;
+}
+
+// API status
+(async () => {
+  const el = document.getElementById('api-status');
+  try {
+    const r = await fetch('http://127.0.0.1:5000/api/health');
+    el.textContent = r.ok ? 'Connected' : 'Error';
+    el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+  } catch { el.textContent = 'Offline'; el.style.color = 'var(--accent-red)'; }
+})();
+
+loadDashboard();
+
+// Auto-refresh every 30 seconds
+setInterval(loadDashboard, 30000);
+</script>
+</body>
+</html>

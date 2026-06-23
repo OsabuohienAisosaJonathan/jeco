@@ -1,0 +1,78 @@
+{
+  "Logistic Regression": {
+    "accuracy": 0.9995,
+    "precision": 1.0,
+    "recall": 0.9939,
+    "f1_score": 0.9969,
+    "auc_roc": 1.0,
+    "confusion_matrix": [
+      [
+        1841,
+        0
+      ],
+      [
+        1,
+        163
+      ]
+    ],
+    "train_size": 14724,
+    "test_size": 2005
+  },
+  "Decision Tree": {
+    "accuracy": 0.9995,
+    "precision": 1.0,
+    "recall": 0.9939,
+    "f1_score": 0.9969,
+    "auc_roc": 1.0,
+    "confusion_matrix": [
+      [
+        1841,
+        0
+      ],
+      [
+        1,
+        163
+      ]
+    ],
+    "train_size": 14724,
+    "test_size": 2005
+  },
+  "Random Forest": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "auc_roc": 1.0,
+    "confusion_matrix": [
+      [
+        1841,
+        0
+      ],
+      [
+        0,
+        164
+      ]
+    ],
+    "train_size": 14724,
+    "test_size": 2005
+  },
+  "ANN (MLP)": {
+    "accuracy": 0.9975,
+    "precision": 1.0,
+    "recall": 0.9695,
+    "f1_score": 0.9845,
+    "auc_roc": 0.9996,
+    "confusion_matrix": [
+      [
+        1841,
+        0
+      ],
+      [
+        5,
+        159
+      ]
+    ],
+    "train_size": 14724,
+    "test_size": 2005
+  }
+}

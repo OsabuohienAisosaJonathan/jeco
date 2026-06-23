@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Model Analysis — ATM Fraud Detection System</title>
+  <meta name="description" content="Machine learning algorithm performance comparison with ROC curves, confusion matrices, and feature importance">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🛡️</div>
+    <div class="sidebar-brand-text">
+      <div class="title">ATM FraudGuard</div>
+      <div class="subtitle">Detection System</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="dashboard.html" class="nav-item"><span class="nav-item-icon">📊</span>Dashboard</a>
+    <a href="transactions.html" class="nav-item"><span class="nav-item-icon">💳</span>Transactions</a>
+    <a href="alerts.html" class="nav-item"><span class="nav-item-icon">🚨</span>Fraud Alerts</a>
+    <a href="analysis.html" class="nav-item active"><span class="nav-item-icon">🧠</span>Model Analysis</a>
+    <a href="predict.html" class="nav-item"><span class="nav-item-icon">⚡</span>Live Detection</a>
+    <div class="nav-section-label" style="margin-top:1rem">Account</div>
+    <a href="index.html" class="nav-item" onclick="sessionStorage.clear()"><span class="nav-item-icon">🚪</span>Sign Out</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>API: <span id="api-status">Checking…</span>
+  </div>
+</aside>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Model Analysis & Evaluation</div>
+      <div class="topbar-subtitle">Performance comparison across Decision Tree, Random Forest, ANN & Logistic Regression</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary btn-sm" id="trainBtn">🔄 Retrain Models</button>
+      <div class="avatar">AD</div>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    <!-- Performance Table (Objective 4) -->
+    <div class="card mb-2">
+      <div class="card-header">
+        <h3>📊 Algorithm Performance Comparison</h3>
+        <span style="font-size:0.75rem;color:var(--text-muted)">Evaluation Metrics: Accuracy · Precision · Recall · F1-Score · AUC-ROC</span>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="overflow-auto">
+          <table class="data-table metrics-table" id="metricsTable">
+            <thead>
+              <tr>
+                <th style="padding-left:1.25rem">Algorithm</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+                <th>AUC-ROC</th>
+                <th>Train Size</th>
+                <th>Test Size</th>
+                <th>Rank</th>
+              </tr>
+            </thead>
+            <tbody id="metricsBody">
+              <tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text-muted)">Loading metrics…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="charts-grid mb-2">
+      <div class="card">
+        <div class="card-header">
+          <h3>📈 Algorithm Metrics Comparison</h3>
+        </div>
+        <div class="card-body">
+          <div class="chart-container"><canvas id="metricsBarChart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>🎯 Feature Importance (Random Forest)</h3>
+        </div>
+        <div class="card-body">
+          <div class="chart-container"><canvas id="featureChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem">
+      <!-- Confusion Matrices -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🔲 Confusion Matrices</h3>
+          <select id="cmSelector" style="font-size:0.8rem;padding:0.3rem 0.6rem" onchange="renderCM()">
+            <option value="Random Forest">Random Forest</option>
+            <option value="Decision Tree">Decision Tree</option>
+            <option value="ANN (MLP)">ANN (MLP)</option>
+            <option value="Logistic Regression">Logistic Regression</option>
+          </select>
+        </div>
+        <div class="card-body">
+          <div id="cmDisplay">
+            <div class="cm-grid">
+              <div class="cm-cell cm-tp"><div class="value" id="cm-tp">—</div><div class="label">True Positive</div></div>
+              <div class="cm-cell cm-fp"><div class="value" id="cm-fp">—</div><div class="label">False Positive</div></div>
+              <div class="cm-cell cm-fn"><div class="value" id="cm-fn">—</div><div class="label">False Negative</div></div>
+              <div class="cm-cell cm-tn"><div class="value" id="cm-tn">—</div><div class="label">True Negative</div></div>
+            </div>
+            <div style="margin-top:1rem;font-size:0.75rem;color:var(--text-muted);text-align:center">
+              <span style="color:var(--accent-green)">TP: Correctly flagged fraud</span> · 
+              <span style="color:var(--accent-amber)">FP: False alarm (legit flagged)</span> · 
+              <span style="color:var(--accent-red)">FN: Missed fraud</span> · 
+              <span style="color:var(--primary)">TN: Correctly cleared</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Radar Chart -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🕸 Algorithm Capability Radar</h3>
+        </div>
+        <div class="card-body">
+          <div class="chart-container"><canvas id="radarChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Academic Context -->
+    <div class="card">
+      <div class="card-header"><h3>📚 Study Objective Alignment</h3></div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem">
+          <div style="padding:1rem;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div style="font-size:1.5rem;margin-bottom:0.5rem">🔍</div>
+            <div style="font-weight:700;margin-bottom:0.25rem;font-size:0.875rem">Objective I</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Fraud pattern characterisation via feature importance analysis (card skimming, PIN compromise, velocity fraud)</div>
+          </div>
+          <div style="padding:1rem;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div style="font-size:1.5rem;margin-bottom:0.5rem">🧠</div>
+            <div style="font-weight:700;margin-bottom:0.25rem;font-size:0.875rem">Objective II</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Multi-algorithm model design: Decision Tree, Random Forest, ANN (MLP), Logistic Regression benchmark</div>
+          </div>
+          <div style="padding:1rem;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div style="font-size:1.5rem;margin-bottom:0.5rem">⚡</div>
+            <div style="font-weight:700;margin-bottom:0.25rem;font-size:0.875rem">Objective III</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Real-time implementation with SMOTE oversampling, StandardScaler normalisation, and automated prevention responses</div>
+          </div>
+          <div style="padding:1rem;background:var(--bg-elevated);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div style="font-size:1.5rem;margin-bottom:0.5rem">📊</div>
+            <div style="font-weight:700;margin-bottom:0.25rem;font-size:0.875rem">Objective IV</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">Rigorous evaluation using Accuracy, Precision, Recall, F1-Score, AUC-ROC with literature benchmark comparison</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+if (!sessionStorage.getItem('atm_user')) location.href = 'index.html';
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 11;
+
+let allResults = {};
+let barChart, featureBarChart, radarChart;
+
+const ALGO_COLORS = {
+  'Random Forest':       '#3b82f6',
+  'Decision Tree':       '#8b5cf6',
+  'ANN (MLP)':           '#06b6d4',
+  'Logistic Regression': '#f59e0b',
+};
+
+async function loadAnalysis() {
+  try {
+    const [metrics, results, importance] = await Promise.all([
+      Api.getMetrics(),
+      Api.getResults(),
+      Api.getFeatureImportance(),
+    ]);
+    allResults = results;
+
+    renderMetricsTable(metrics);
+    renderBarChart(metrics);
+    renderFeatureChart(importance);
+    renderRadarChart(metrics);
+    renderCM();
+
+  } catch (err) {
+    console.error(err);
+    document.getElementById('metricsBody').innerHTML =
+      `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--accent-red)">⚠ API offline — start Flask server then train models</td></tr>`;
+  }
+}
+
+function renderMetricsTable(metrics) {
+  if (!metrics || !metrics.length) {
+    document.getElementById('metricsBody').innerHTML =
+      `<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text-muted)">No metrics available. Click "Retrain Models" to train.</td></tr>`;
+    return;
+  }
+  const sorted = [...metrics].sort((a,b) => b.f1_score - a.f1_score);
+  document.getElementById('metricsBody').innerHTML = sorted.map((m, i) => {
+    const rank = ['🥇','🥈','🥉','4️⃣'][i] || (i+1);
+    const isBest = i === 0;
+    return `
+      <tr class="${isBest ? 'best-row' : ''}">
+        <td style="padding-left:1.25rem;font-weight:700;color:${ALGO_COLORS[m.algorithm] || 'var(--text-primary)'}">${m.algorithm}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:0.5rem">
+            <div style="flex:1;height:5px;background:var(--bg-elevated);border-radius:3px;overflow:hidden">
+              <div style="height:100%;width:${(m.accuracy*100).toFixed(0)}%;background:var(--accent-green);border-radius:3px"></div>
+            </div>
+            <span style="color:var(--accent-green);font-weight:600;font-size:0.8rem">${(m.accuracy*100).toFixed(2)}%</span>
+          </div>
+        </td>
+        <td>
+          <span style="color:var(--primary);font-weight:600">${(m.precision_score*100).toFixed(2)}%</span>
+        </td>
+        <td>
+          <span style="color:var(--accent-cyan);font-weight:600">${(m.recall*100).toFixed(2)}%</span>
+        </td>
+        <td>
+          <span style="color:var(--accent-purple);font-weight:600">${(m.f1_score*100).toFixed(2)}%</span>
+        </td>
+        <td>
+          <span style="color:var(--accent-amber);font-weight:600">${(m.auc_roc*100).toFixed(2)}%</span>
+        </td>
+        <td class="text-muted" style="font-size:0.75rem">${m.train_size.toLocaleString()}</td>
+        <td class="text-muted" style="font-size:0.75rem">${m.test_size.toLocaleString()}</td>
+        <td>${rank}</td>
+      </tr>`;
+  }).join('');
+}
+
+function renderBarChart(metrics) {
+  const ctx = document.getElementById('metricsBarChart').getContext('2d');
+  if (barChart) barChart.destroy();
+  const labels = metrics.map(m => m.algorithm);
+  const mkDataset = (label, key, color) => ({
+    label, data: metrics.map(m => parseFloat((m[key]*100).toFixed(2))),
+    backgroundColor: color + 'cc', borderColor: color, borderWidth: 1, borderRadius: 4,
+  });
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        mkDataset('Accuracy',  'accuracy',       '#10b981'),
+        mkDataset('Precision', 'precision_score','#3b82f6'),
+        mkDataset('Recall',    'recall',         '#06b6d4'),
+        mkDataset('F1-Score',  'f1_score',       '#8b5cf6'),
+        mkDataset('AUC-ROC',   'auc_roc',        '#f59e0b'),
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } },
+      scales: {
+        x: { grid: { color: 'rgba(30,60,120,0.2)' } },
+        y: { grid: { color: 'rgba(30,60,120,0.2)' }, min: 50, max: 100,
+             ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+}
+
+function renderFeatureChart(importance) {
+  const ctx = document.getElementById('featureChart').getContext('2d');
+  if (featureBarChart) featureBarChart.destroy();
+  const sorted = Object.entries(importance).sort((a,b) => b[1]-a[1]);
+  const labels = sorted.map(([k]) => k.replace(/_/g,' '));
+  const values = sorted.map(([,v]) => (v*100).toFixed(2));
+  const colors = values.map((v,i) => `hsl(${220 - i*15}, 80%, ${55 + i*2}%)`);
+  featureBarChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Importance (%)', data: values, backgroundColor: colors, borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(30,60,120,0.2)' }, ticks: { callback: v => v + '%' } },
+        y: { grid: { color: 'rgba(30,60,120,0.2)' } }
+      }
+    }
+  });
+}
+
+function renderRadarChart(metrics) {
+  const ctx = document.getElementById('radarChart').getContext('2d');
+  if (radarChart) radarChart.destroy();
+  const metricKeys = ['accuracy','precision_score','recall','f1_score','auc_roc'];
+  const metricLabels = ['Accuracy','Precision','Recall','F1-Score','AUC-ROC'];
+  radarChart = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: metricLabels,
+      datasets: metrics.map(m => ({
+        label: m.algorithm,
+        data: metricKeys.map(k => parseFloat((m[k]*100).toFixed(2))),
+        borderColor: ALGO_COLORS[m.algorithm] || '#3b82f6',
+        backgroundColor: (ALGO_COLORS[m.algorithm] || '#3b82f6') + '18',
+        pointRadius: 3,
+        borderWidth: 2,
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } },
+      scales: {
+        r: {
+          min: 50, max: 100,
+          ticks: { callback: v => v + '%', backdropColor: 'transparent', font: { size: 9 } },
+          grid: { color: 'rgba(30,60,120,0.3)' },
+          angleLines: { color: 'rgba(30,60,120,0.3)' },
+          pointLabels: { font: { size: 10 } },
+        }
+      }
+    }
+  });
+}
+
+function renderCM() {
+  const algo = document.getElementById('cmSelector').value;
+  const data = allResults[algo];
+  if (!data || !data.confusion_matrix) {
+    ['tp','fp','fn','tn'].forEach(id => document.getElementById(`cm-${id}`).textContent = '—');
+    return;
+  }
+  const cm = data.confusion_matrix; // [[TN,FP],[FN,TP]]
+  const tn = cm[0][0], fp = cm[0][1], fn = cm[1][0], tp = cm[1][1];
+  document.getElementById('cm-tp').textContent = tp.toLocaleString();
+  document.getElementById('cm-fp').textContent = fp.toLocaleString();
+  document.getElementById('cm-fn').textContent = fn.toLocaleString();
+  document.getElementById('cm-tn').textContent = tn.toLocaleString();
+}
+
+// Retrain
+document.getElementById('trainBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('trainBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Training…';
+  try {
+    await Api.trainModels();
+    showToast('Models retrained successfully!', 'success');
+    loadAnalysis();
+  } catch { showToast('Training failed — API offline', 'error', '✗'); }
+  finally { btn.disabled = false; btn.textContent = '🔄 Retrain Models'; }
+});
+
+(async () => {
+  const el = document.getElementById('api-status');
+  try {
+    const r = await fetch('http://127.0.0.1:5000/api/health');
+    el.textContent = r.ok ? 'Connected' : 'Error';
+    el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+  } catch { el.textContent = 'Offline'; el.style.color = 'var(--accent-red)'; }
+})();
+
+loadAnalysis();
+</script>
+</body>
+</html>

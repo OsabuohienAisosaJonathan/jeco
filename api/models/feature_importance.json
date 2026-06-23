@@ -1,0 +1,13 @@
+{
+  "amount": 0.1341,
+  "hour_of_day": 0.0038,
+  "day_of_week": 0.0001,
+  "is_weekend": 0.0001,
+  "transaction_count_1h": 0.0481,
+  "transaction_count_24h": 0.0053,
+  "amount_deviation": 0.4356,
+  "location_risk_score": 0.2871,
+  "velocity_flag": 0.0597,
+  "tx_type_encoded": 0.0252,
+  "card_type_encoded": 0.0008
+}

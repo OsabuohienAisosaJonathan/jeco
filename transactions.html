@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transaction Monitor — ATM Fraud Detection System</title>
+  <meta name="description" content="Real-time ATM transaction monitoring with color-coded fraud risk scores">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🛡️</div>
+    <div class="sidebar-brand-text">
+      <div class="title">ATM FraudGuard</div>
+      <div class="subtitle">Detection System</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="dashboard.html" class="nav-item"><span class="nav-item-icon">📊</span>Dashboard</a>
+    <a href="transactions.html" class="nav-item active"><span class="nav-item-icon">💳</span>Transactions</a>
+    <a href="alerts.html" class="nav-item"><span class="nav-item-icon">🚨</span>Fraud Alerts<span class="nav-badge" id="alert-badge" style="display:none"></span></a>
+    <a href="analysis.html" class="nav-item"><span class="nav-item-icon">🧠</span>Model Analysis</a>
+    <a href="predict.html" class="nav-item"><span class="nav-item-icon">⚡</span>Live Detection</a>
+    <div class="nav-section-label" style="margin-top:1rem">Account</div>
+    <a href="index.html" class="nav-item" onclick="sessionStorage.clear()"><span class="nav-item-icon">🚪</span>Sign Out</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>API: <span id="api-status">Checking…</span>
+  </div>
+</aside>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Transaction Monitor</div>
+      <div class="topbar-subtitle">Real-time ATM transaction surveillance with fraud risk scoring</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" id="exportBtn">⬇ Export CSV</button>
+      <div class="avatar">AD</div>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    <!-- Stat Row -->
+    <div class="stat-row mb-2" id="statsRow">
+      <div class="stat-item"><div class="val" id="st-total">—</div><div class="lbl">Total</div></div>
+      <div class="stat-item"><div class="val text-red" id="st-fraud">—</div><div class="lbl">Fraudulent</div></div>
+      <div class="stat-item"><div class="val text-green" id="st-legit">—</div><div class="lbl">Legitimate</div></div>
+      <div class="stat-item"><div class="val text-amber" id="st-rate">—</div><div class="lbl">Fraud Rate</div></div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-2">
+      <div class="card-body" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;padding:0.75rem 1.25rem">
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <label style="font-size:0.75rem;color:var(--text-muted);white-space:nowrap">Filter:</label>
+          <select id="filterType" style="font-size:0.8rem;padding:0.35rem 0.6rem">
+            <option value="all">All Transactions</option>
+            <option value="fraud">Fraud Only</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <label style="font-size:0.75rem;color:var(--text-muted)">Per page:</label>
+          <select id="limitSel" style="font-size:0.8rem;padding:0.35rem 0.6rem">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadTransactions(1)">↻ Apply</button>
+        <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted)" id="showing-info"></span>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-body" style="padding:0">
+        <div class="overflow-auto">
+          <table class="data-table" id="txTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Transaction Ref</th>
+                <th>Card</th>
+                <th>ATM Location</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Time</th>
+                <th>Fraud Risk</th>
+                <th>Fraud Type</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="txBody">
+              <tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--text-muted)">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="pagination"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/main.js?v=1.0.1"></script>
+<script>
+if (!sessionStorage.getItem('atm_user')) location.href = 'index.html';
+
+let currentPage = 1;
+
+async function loadTransactions(page = 1) {
+  currentPage = page;
+  const limit = parseInt(document.getElementById('limitSel').value);
+  const fraudOnly = document.getElementById('filterType').value === 'fraud';
+  const tbody = document.getElementById('txBody');
+  tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:2rem"><div class="skeleton" style="height:16px;width:60%;margin:0 auto"></div></td></tr>`;
+
+  try {
+    const [data, stats] = await Promise.all([
+      Api.getTransactions(page, limit, fraudOnly),
+      Api.dashboardStats(),
+    ]);
+
+    // Stats
+    document.getElementById('st-total').textContent = data.total.toLocaleString();
+    document.getElementById('st-fraud').textContent = stats.fraud_detected.toLocaleString();
+    document.getElementById('st-legit').textContent = (stats.total_transactions - stats.fraud_detected).toLocaleString();
+    document.getElementById('st-rate').textContent = stats.fraud_rate + '%';
+
+    // Showing info
+    const start = (page - 1) * limit + 1;
+    const end = Math.min(page * limit, data.total);
+    document.getElementById('showing-info').textContent = `Showing ${start}–${end} of ${data.total.toLocaleString()}`;
+
+    // Rows
+    tbody.innerHTML = data.data.map((tx, i) => {
+      const isFraud = tx.is_fraud;
+      const riskPct = isFraud ? Math.round(tx.location_risk_score * 100 + 40) : Math.round(tx.location_risk_score * 100);
+      const riskCapped = Math.min(riskPct, 98);
+      const riskCol = isFraud ? 'var(--accent-red)' : riskCapped > 50 ? 'var(--accent-amber)' : 'var(--accent-green)';
+      return `
+        <tr>
+          <td class="text-muted" style="font-size:0.7rem">${start + i}</td>
+          <td class="mono">${tx.transaction_ref}</td>
+          <td class="mono text-muted">${tx.card_number}</td>
+          <td>${tx.atm_location}</td>
+          <td>${tx.transaction_type}</td>
+          <td style="font-weight:600;color:var(--text-primary)">${fmtAmt(tx.amount)}</td>
+          <td class="text-muted" style="white-space:nowrap;font-size:0.75rem">${tx.transaction_time}</td>
+          <td style="min-width:120px">
+            <div class="risk-bar">
+              <div class="risk-bar-track" style="flex:1">
+                <div class="risk-bar-fill" style="width:${riskCapped}%;background:${riskCol}"></div>
+              </div>
+              <span class="risk-val" style="color:${riskCol}">${riskCapped}%</span>
+            </div>
+          </td>
+          <td>${tx.fraud_type ? `<span class="badge badge-fraud">${tx.fraud_type}</span>` : `<span class="text-muted">—</span>`}</td>
+          <td>${isFraud
+            ? `<span class="badge badge-fraud">⚠ Fraud</span>`
+            : `<span class="badge badge-legit">✓ Legit</span>`
+          }</td>
+        </tr>`;
+    }).join('');
+
+    // Pagination
+    document.getElementById('pagination').innerHTML = buildPagination(
+      data.total, page, limit, loadTransactions
+    );
+
+    // Alert badge
+    const badge = document.getElementById('alert-badge');
+    if (stats.open_alerts > 0) { badge.textContent = stats.open_alerts; badge.style.display = ''; }
+
+  } catch (err) {
+    console.error(err);
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--accent-red)">⚠ API offline — start Flask server (python api/app.py)</td></tr>`;
+  }
+}
+
+// Export CSV
+document.getElementById('exportBtn').addEventListener('click', async () => {
+  try {
+    const data = await Api.getTransactions(1, 10000);
+    const headers = ['Ref','Card','ATM','Location','Type','Amount','Time','Fraud','Fraud Type'];
+    const rows = data.data.map(tx => [
+      tx.transaction_ref, tx.card_number, tx.atm_id, tx.atm_location,
+      tx.transaction_type, tx.amount, tx.transaction_time, tx.is_fraud ? 'Yes' : 'No', tx.fraud_type || ''
+    ]);
+    const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'atm_transactions.csv'; a.click();
+  } catch { showToast('Export failed — API offline', 'error', '✗'); }
+});
+
+// Filters
+document.getElementById('filterType').addEventListener('change', () => loadTransactions(1));
+
+// API status
+(async () => {
+  const el = document.getElementById('api-status');
+  try {
+    const r = await fetch('http://127.0.0.1:5000/api/health');
+    el.textContent = r.ok ? 'Connected' : 'Error';
+    el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+  } catch { el.textContent = 'Offline'; el.style.color = 'var(--accent-red)'; }
+})();
+
+loadTransactions(1);
+</script>
+</body>
+</html>

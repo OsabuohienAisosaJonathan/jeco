@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Detection — ATM Fraud Detection System</title>
+  <meta name="description" content="Real-time algorithmic ATM fraud detection simulator with automated prevention responses">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🛡️</div>
+    <div class="sidebar-brand-text">
+      <div class="title">ATM FraudGuard</div>
+      <div class="subtitle">Detection System</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="dashboard.html" class="nav-item"><span class="nav-item-icon">📊</span>Dashboard</a>
+    <a href="transactions.html" class="nav-item"><span class="nav-item-icon">💳</span>Transactions</a>
+    <a href="alerts.html" class="nav-item"><span class="nav-item-icon">🚨</span>Fraud Alerts<span class="nav-badge" id="alert-badge" style="display:none"></span></a>
+    <a href="analysis.html" class="nav-item"><span class="nav-item-icon">🧠</span>Model Analysis</a>
+    <a href="predict.html" class="nav-item active"><span class="nav-item-icon">⚡</span>Live Detection</a>
+    <div class="nav-section-label" style="margin-top:1rem">Account</div>
+    <a href="index.html" class="nav-item" onclick="sessionStorage.clear()"><span class="nav-item-icon">🚪</span>Sign Out</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>API: <span id="api-status">Checking…</span>
+  </div>
+</aside>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Live Fraud Detection Simulator</div>
+      <div class="topbar-subtitle">Run real-time transactional predictions and observe automated prevention triggers</div>
+    </div>
+    <div class="topbar-right">
+      <div class="avatar">AD</div>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:1.5rem;align-items:start">
+      <!-- Input Form -->
+      <div class="card">
+        <div class="card-header">
+          <h3>⚡ Transaction Parameters</h3>
+          <button class="btn btn-ghost btn-sm" onclick="fillMock('legit')">🟢 Load Legit Mock</button>
+          <button class="btn btn-danger btn-sm" onclick="fillMock('fraud')">🔴 Load Fraud Mock</button>
+        </div>
+        <div class="card-body">
+          <form id="predictForm" onsubmit="runPrediction(event)">
+            <!-- Algorithm Selection -->
+            <div class="form-group mb-2">
+              <label>Classification Algorithm (Objective II)</label>
+              <div class="model-selector" style="margin-top:0.25rem">
+                <div class="model-chip active" data-model="Random Forest" onclick="selectModel(this)">🌲 Random Forest</div>
+                <div class="model-chip" data-model="Decision Tree" onclick="selectModel(this)">🌿 Decision Tree</div>
+                <div class="model-chip" data-model="ANN (MLP)" onclick="selectModel(this)">🕸️ ANN (MLP)</div>
+                <div class="model-chip" data-model="Logistic Regression" onclick="selectModel(this)">📈 Logistic Regression</div>
+              </div>
+            </div>
+
+            <div class="form-row mb-2">
+              <div class="form-group">
+                <label for="amount">Transaction Amount (₦)</label>
+                <input type="number" id="amount" placeholder="e.g. 50000" min="0" required>
+              </div>
+              <div class="form-group">
+                <label for="transaction_type">Transaction Type</label>
+                <select id="transaction_type">
+                  <option value="Withdrawal">Withdrawal</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="Deposit">Deposit</option>
+                  <option value="Balance Inquiry">Balance Inquiry</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row mb-2">
+              <div class="form-group">
+                <label for="hour_of_day">Hour of Day (0-23)</label>
+                <input type="number" id="hour_of_day" min="0" max="23" placeholder="14" required>
+              </div>
+              <div class="form-group">
+                <label for="day_of_week">Day of Week</label>
+                <select id="day_of_week">
+                  <option value="0">Monday</option>
+                  <option value="1">Tuesday</option>
+                  <option value="2">Wednesday</option>
+                  <option value="3">Thursday</option>
+                  <option value="4">Friday</option>
+                  <option value="5">Saturday</option>
+                  <option value="6">Sunday</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row mb-2">
+              <div class="form-group">
+                <label for="card_type">Card Type</label>
+                <select id="card_type">
+                  <option value="Debit">Debit Card</option>
+                  <option value="Credit">Credit Card</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="atm_location">ATM Terminal & Risk</label>
+                <select id="atm_location" onchange="updateLocationRisk()">
+                  <option value="Lagos Island Branch" data-risk="0.10">ATM001 — Lagos Island Branch (10% Risk)</option>
+                  <option value="Ikeja Shopping Mall" data-risk="0.15">ATM002 — Ikeja Shopping Mall (15% Risk)</option>
+                  <option value="Abuja Central" data-risk="0.05">ATM003 — Abuja Central (5% Risk)</option>
+                  <option value="Port Harcourt GRA" data-risk="0.12">ATM004 — Port Harcourt GRA (12% Risk)</option>
+                  <option value="Kano Business Hub" data-risk="0.08">ATM005 — Kano Business Hub (8% Risk)</option>
+                  <option value="Ibadan University" data-risk="0.06">ATM006 — Ibadan University (6% Risk)</option>
+                  <option value="Lagos Airport" data-risk="0.30">ATM007 — Lagos Airport (30% Risk)</option>
+                  <option value="Oshodi Market" data-risk="0.35">ATM008 — Oshodi Market (35% Risk)</option>
+                  <option value="Victoria Island" data-risk="0.07">ATM009 — Victoria Island (7% Risk)</option>
+                  <option value="Yaba Tech Cluster" data-risk="0.09">ATM010 — Yaba Tech Cluster (9% Risk)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row mb-2">
+              <div class="form-group">
+                <label for="transaction_count_1h">TX Count (Last 1 Hr)</label>
+                <input type="number" id="transaction_count_1h" min="1" value="1" required>
+              </div>
+              <div class="form-group">
+                <label for="transaction_count_24h">TX Count (Last 24 Hrs)</label>
+                <input type="number" id="transaction_count_24h" min="1" value="1" required>
+              </div>
+            </div>
+
+            <div class="form-row mb-2">
+              <div class="form-group">
+                <label for="amount_deviation">Amount Deviation Score</label>
+                <input type="number" id="amount_deviation" step="0.01" value="0.00" placeholder="0.00" required>
+                <small style="font-size:0.65rem;color:var(--text-muted)">Deviation from average (e.g. 0.0 is normal, 2.5 is high)</small>
+              </div>
+              <div class="form-group">
+                <label for="velocity_flag">Velocity Flag</label>
+                <select id="velocity_flag">
+                  <option value="0">0 — Normal velocity</option>
+                  <option value="1">1 — High speed successions (velocity alert)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top:1.5rem">
+              <button type="submit" class="btn btn-primary w-full justify-center btn-lg" id="predictBtn">
+                🛡️ Evaluate Transaction & Predict Risk
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Results & Explanation Panel -->
+      <div style="display:flex;flex-direction:column;gap:1rem">
+        <!-- Live Prediction Output -->
+        <div class="card" id="resultCard" style="display:none">
+          <div class="card-header">
+            <h3>🤖 Real-Time Model Analysis</h3>
+            <span class="badge badge-legit" id="resultAlgo">Random Forest</span>
+          </div>
+          <div class="card-body">
+            <div id="resultContainer"></div>
+          </div>
+        </div>
+
+        <!-- Academic Context Helper -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📖 Objective III & IV Compliance</h3>
+          </div>
+          <div class="card-body" style="font-size:0.8rem;color:var(--text-secondary)">
+            <p style="margin-bottom:0.75rem">
+              This simulator evaluates input transactions against features engineered from real-world ATM fraud patterns.
+            </p>
+            <ul style="display:flex;flex-direction:column;gap:0.5rem;padding-left:1rem;list-style-type:disc">
+              <li><strong>Standardization:</strong> Feature vectors are passed through a fitted `StandardScaler` to prevent amplitude skewing.</li>
+              <li><strong>SMOTE Oversampling:</strong> Models were trained using SMOTE balancing on 10,000 transactions to handle Class Imbalance.</li>
+              <li><strong>Prevention Engine:</strong> Automatically triggers one of four responses based on probability ranges:
+                <br>• <strong>Probability ≥ 85%:</strong> Blocked (Critical risk)
+                <br>• <strong>Probability 65% - 84%:</strong> Blocked (High risk)
+                <br>• <strong>Probability 40% - 64%:</strong> Flagged (Medium risk, pending review)
+                <br>• <strong>Probability 20% - 39%:</strong> Alerted (Low/Warning risk, notify client)
+                <br>• <strong>Probability &lt; 20%:</strong> Allowed (Legitimate)
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+if (!sessionStorage.getItem('atm_user')) location.href = 'index.html';
+
+let selectedAlgorithm = "Random Forest";
+
+function selectModel(element) {
+  document.querySelectorAll('.model-chip').forEach(el => el.classList.remove('active'));
+  element.classList.add('active');
+  selectedAlgorithm = element.getAttribute('data-model');
+}
+
+function updateLocationRisk() {
+  const select = document.getElementById('atm_location');
+  const option = select.options[select.selectedIndex];
+  const risk = option.getAttribute('data-risk');
+  showToast(`Updated Location Risk Factor to ${Math.round(risk*100)}%`, 'info', 'ℹ');
+}
+
+function fillMock(type) {
+  if (type === 'legit') {
+    document.getElementById('amount').value = 15000;
+    document.getElementById('transaction_type').value = 'Withdrawal';
+    document.getElementById('hour_of_day').value = 14;
+    document.getElementById('day_of_week').value = 2; // Wed
+    document.getElementById('card_type').value = 'Debit';
+    document.getElementById('atm_location').value = 'Abuja Central';
+    document.getElementById('transaction_count_1h').value = 1;
+    document.getElementById('transaction_count_24h').value = 2;
+    document.getElementById('amount_deviation').value = 0.1;
+    document.getElementById('velocity_flag').value = 0;
+    showToast('Loaded standard legitimate transaction mock', 'success');
+  } else {
+    document.getElementById('amount').value = 280000;
+    document.getElementById('transaction_type').value = 'Withdrawal';
+    document.getElementById('hour_of_day').value = 3; // Night
+    document.getElementById('day_of_week').value = 6; // Sun
+    document.getElementById('card_type').value = 'Credit';
+    document.getElementById('atm_location').value = 'Oshodi Market';
+    document.getElementById('transaction_count_1h').value = 8;
+    document.getElementById('transaction_count_24h').value = 12;
+    document.getElementById('amount_deviation').value = 2.85;
+    document.getElementById('velocity_flag').value = 1;
+    showToast('Loaded anomalous high-velocity fraud mock', 'danger', '🔥');
+  }
+}
+
+async function runPrediction(event) {
+  event.preventDefault();
+  const btn = document.getElementById('predictBtn');
+  btn.disabled = true;
+  btn.textContent = "⏳ Model Inference In Progress...";
+
+  const selectLoc = document.getElementById('atm_location');
+  const locOption = selectLoc.options[selectLoc.selectedIndex];
+  const locationRisk = parseFloat(locOption.getAttribute('data-risk'));
+
+  const payload = {
+    algorithm: selectedAlgorithm,
+    amount: parseFloat(document.getElementById('amount').value),
+    transaction_type: document.getElementById('transaction_type').value,
+    hour_of_day: parseInt(document.getElementById('hour_of_day').value),
+    day_of_week: parseInt(document.getElementById('day_of_week').value),
+    card_type: document.getElementById('card_type').value,
+    atm_id: selectLoc.value === 'Lagos Island Branch' ? 'ATM001' : 'ATM002', // mock mapping
+    atm_location: selectLoc.value,
+    location_risk_score: locationRisk,
+    transaction_count_1h: parseInt(document.getElementById('transaction_count_1h').value),
+    transaction_count_24h: parseInt(document.getElementById('transaction_count_24h').value),
+    amount_deviation: parseFloat(document.getElementById('amount_deviation').value),
+    velocity_flag: parseInt(document.getElementById('velocity_flag').value),
+  };
+
+  try {
+    const result = await Api.predict(payload);
+    displayPredictionResult(result);
+    showToast('Prediction complete! Response logged to database.', 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Prediction failed — Flask API offline', 'error', '✗');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🛡️ Evaluate Transaction & Predict Risk";
+  }
+}
+
+function displayPredictionResult(res) {
+  const card = document.getElementById('resultCard');
+  const container = document.getElementById('resultContainer');
+  const algoLabel = document.getElementById('resultAlgo');
+
+  algoLabel.textContent = res.algorithm;
+  card.style.display = 'block';
+
+  const probPct = Math.round(res.probability * 100);
+  const color = riskColor(res.probability);
+
+  let badgeClass = 'badge-legit';
+  let bannerClass = 'safe';
+  let bannerIcon = '✓';
+  let bannerText = 'Allowed (Legitimate Transaction)';
+
+  if (res.action === 'Blocked') {
+    badgeClass = 'badge-critical';
+    bannerClass = 'fraud';
+    bannerIcon = '🚫';
+    bannerText = 'Transaction Blocked (Critical Anomaly)';
+  } else if (res.action === 'Flagged') {
+    badgeClass = 'badge-flagged';
+    bannerClass = 'fraud';
+    bannerIcon = '⚑';
+    bannerText = 'Transaction Flagged (Requires Manual Review)';
+  } else if (res.action === 'Alerted') {
+    badgeClass = 'badge-alerted';
+    bannerClass = 'fraud';
+    bannerIcon = '🔔';
+    bannerText = 'Allowed with Warning (Customer Notified)';
+  }
+
+  container.innerHTML = `
+    <div class="predict-result show ${bannerClass}">
+      <div class="predict-verdict">
+        <span class="verdict-icon">${bannerIcon}</span>
+        <div>
+          <div style="font-weight:800">${bannerText}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">Confidence: ${res.confidence_level}</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.25rem">
+      <div style="display:flex;justify-content:between;margin-bottom:0.4rem;font-size:0.8rem">
+        <span>Fraud Risk Probability</span>
+        <span style="font-weight:700;color:${color}">${probPct}%</span>
+      </div>
+      ${renderRiskBar(res.probability, false)}
+    </div>
+
+    <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;font-size:0.75rem">
+      <div>
+        <span class="text-muted">Prediction Model:</span>
+        <div style="font-weight:600;margin-top:2px">${res.algorithm}</div>
+      </div>
+      <div>
+        <span class="text-muted">Classification Target:</span>
+        <div style="font-weight:600;margin-top:2px">${res.is_fraud ? 'FRAUDULENT (1)' : 'LEGITIMATE (0)'}</div>
+      </div>
+      <div>
+        <span class="text-muted">Action Executed:</span>
+        <div style="font-weight:600;margin-top:2px;color:${color}">${res.action}</div>
+      </div>
+      <div>
+        <span class="text-muted">Real-Time Prevention:</span>
+        <div style="font-weight:600;margin-top:2px">${res.action === 'Blocked' ? 'API Intercept Active' : 'Passive Monitoring'}</div>
+      </div>
+    </div>
+  `;
+}
+
+// API status
+(async () => {
+  const el = document.getElementById('api-status');
+  try {
+    const r = await fetch('http://127.0.0.1:5000/api/health');
+    el.textContent = r.ok ? 'Connected' : 'Error';
+    el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+  } catch { el.textContent = 'Offline'; el.style.color = 'var(--accent-red)'; }
+})();
+
+// Update badge count
+(async () => {
+  try {
+    const data = await Api.dashboardStats();
+    const badge = document.getElementById('alert-badge');
+    if (badge && data.open_alerts > 0) { badge.textContent = data.open_alerts; badge.style.display = ''; }
+  } catch {}
+})();
+</script>
+</body>
+</html>

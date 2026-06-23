@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fraud Alerts — ATM Fraud Detection System</title>
+  <meta name="description" content="ATM fraud alerts and automated prevention action log">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="sidebar-brand-icon">🛡️</div>
+    <div class="sidebar-brand-text">
+      <div class="title">ATM FraudGuard</div>
+      <div class="subtitle">Detection System</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="dashboard.html" class="nav-item"><span class="nav-item-icon">📊</span>Dashboard</a>
+    <a href="transactions.html" class="nav-item"><span class="nav-item-icon">💳</span>Transactions</a>
+    <a href="alerts.html" class="nav-item active"><span class="nav-item-icon">🚨</span>Fraud Alerts<span class="nav-badge" id="alert-badge" style="display:none"></span></a>
+    <a href="analysis.html" class="nav-item"><span class="nav-item-icon">🧠</span>Model Analysis</a>
+    <a href="predict.html" class="nav-item"><span class="nav-item-icon">⚡</span>Live Detection</a>
+    <div class="nav-section-label" style="margin-top:1rem">Account</div>
+    <a href="index.html" class="nav-item" onclick="sessionStorage.clear()"><span class="nav-item-icon">🚪</span>Sign Out</a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>API: <span id="api-status">Checking…</span>
+  </div>
+</aside>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Fraud Alerts & Prevention Log</div>
+      <div class="topbar-subtitle">Automated detection responses — blocked, flagged, and alerted transactions</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" id="exportAlertsBtn">⬇ Export CSV</button>
+      <div class="avatar">AD</div>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    <!-- Stats -->
+    <div class="stat-row mb-2">
+      <div class="stat-item"><div class="val" id="st-total">—</div><div class="lbl">Total Alerts</div></div>
+      <div class="stat-item"><div class="val text-red" id="st-open">—</div><div class="lbl">Open</div></div>
+      <div class="stat-item"><div class="val text-amber" id="st-reviewed">—</div><div class="lbl">Under Review</div></div>
+      <div class="stat-item"><div class="val text-green" id="st-resolved">—</div><div class="lbl">Resolved</div></div>
+    </div>
+
+    <!-- Action Legend -->
+    <div class="card mb-2">
+      <div class="card-body" style="padding:0.75rem 1.25rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+        <span style="font-size:0.75rem;color:var(--text-muted);font-weight:600">ACTION KEY:</span>
+        <span class="badge badge-blocked">🚫 Blocked — Transaction stopped</span>
+        <span class="badge badge-flagged">⚑ Flagged — Requires review</span>
+        <span class="badge badge-alerted">🔔 Alerted — Customer notified</span>
+        <span class="badge badge-allowed">✓ Allowed — Low risk</span>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-header">
+        <h3>🚨 Alert Log</h3>
+        <button class="btn btn-ghost btn-sm" onclick="loadAlerts(1)">↻ Refresh</button>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="overflow-auto">
+          <table class="data-table" id="alertsTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Transaction Ref</th>
+                <th>Card</th>
+                <th>Location</th>
+                <th>Amount</th>
+                <th>Model Used</th>
+                <th>Fraud Probability</th>
+                <th>Confidence</th>
+                <th>Fraud Type</th>
+                <th>Action</th>
+                <th>Status</th>
+                <th>Detected At</th>
+                <th>Manage</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody">
+              <tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--text-muted)">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="alertsPagination"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div id="reviewModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;align-items:center;justify-content:center">
+  <div class="card" style="width:440px;max-width:95vw;animation:fadeInUp 0.3s ease">
+    <div class="card-header">
+      <h3>📋 Review Alert</h3>
+      <button class="icon-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="card-body">
+      <div class="form-group mb-2">
+        <label>Update Status</label>
+        <select id="modalStatus" style="width:100%;padding:0.55rem 0.75rem">
+          <option value="Reviewed">Reviewed</option>
+          <option value="Resolved">Resolved</option>
+          <option value="False Positive">Mark as False Positive</option>
+          <option value="Open">Reopen</option>
+        </select>
+      </div>
+      <div class="form-group mb-2">
+        <label>Notes</label>
+        <textarea id="modalNotes" rows="3" style="width:100%;resize:vertical;padding:0.55rem 0.75rem;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text-primary);border-radius:var(--radius-sm)" placeholder="Add review notes…"></textarea>
+      </div>
+      <input type="hidden" id="modalAlertId">
+      <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1rem">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitReview()">💾 Save Review</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/main.js?v=1.0.1"></script>
+<script>
+if (!sessionStorage.getItem('atm_user')) location.href = 'index.html';
+
+let alertsData = [];
+
+async function loadAlerts(page = 1) {
+  const tbody = document.getElementById('alertsBody');
+  tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--text-muted)">Loading…</td></tr>`;
+
+  try {
+    const [data, stats] = await Promise.all([
+      Api.getAlerts(page, 50),
+      Api.dashboardStats(),
+    ]);
+    alertsData = data.data;
+
+    // Stats
+    document.getElementById('st-total').textContent = data.total.toLocaleString();
+    document.getElementById('st-open').textContent = stats.open_alerts.toLocaleString();
+
+    // Alert badge
+    const badge = document.getElementById('alert-badge');
+    if (stats.open_alerts > 0) { badge.textContent = stats.open_alerts; badge.style.display = ''; }
+
+    // Count statuses
+    let reviewed = 0, resolved = 0;
+    data.data.forEach(a => { if (a.alert_status === 'Reviewed') reviewed++; if (a.alert_status === 'Resolved') resolved++; });
+    document.getElementById('st-reviewed').textContent = reviewed;
+    document.getElementById('st-resolved').textContent = resolved;
+
+    tbody.innerHTML = data.data.map((a, i) => {
+      const pct = Math.round(a.fraud_probability * 100);
+      const confBadge = {
+        Critical: 'badge-critical', High: 'badge-high', Medium: 'badge-medium', Low: 'badge-low'
+      }[a.confidence_level] || 'badge-low';
+      const actionBadge = {
+        Blocked: 'badge-blocked', Flagged: 'badge-flagged', Alerted: 'badge-alerted', Allowed: 'badge-allowed'
+      }[a.action_taken] || 'badge-flagged';
+      const actionIcon = { Blocked: '🚫', Flagged: '⚑', Alerted: '🔔', Allowed: '✓' }[a.action_taken] || '⚑';
+      const statusColor = {
+        Open: 'var(--accent-red)', Reviewed: 'var(--accent-amber)',
+        Resolved: 'var(--accent-green)', 'False Positive': 'var(--text-muted)'
+      }[a.alert_status] || 'var(--text-muted)';
+
+      return `
+        <tr>
+          <td class="text-muted" style="font-size:0.7rem">${(page - 1) * 50 + i + 1}</td>
+          <td class="mono">${a.transaction_ref}</td>
+          <td class="mono text-muted">${a.card_number}</td>
+          <td>${a.atm_location}</td>
+          <td style="font-weight:600">${fmtAmt(a.amount)}</td>
+          <td style="font-size:0.75rem">${a.model_used}</td>
+          <td>
+            <div class="risk-bar">
+              <div class="risk-bar-track" style="flex:1">
+                <div class="risk-bar-fill" style="width:${pct}%;background:${riskColor(a.fraud_probability)}"></div>
+              </div>
+              <span class="risk-val" style="color:${riskColor(a.fraud_probability)}">${pct}%</span>
+            </div>
+          </td>
+          <td><span class="badge ${confBadge}">${a.confidence_level}</span></td>
+          <td>${a.fraud_type_predicted ? `<span style="font-size:0.75rem;color:var(--text-secondary)">${a.fraud_type_predicted}</span>` : '<span class="text-muted">—</span>'}</td>
+          <td><span class="badge ${actionBadge}">${actionIcon} ${a.action_taken}</span></td>
+          <td><span style="font-size:0.75rem;font-weight:600;color:${statusColor}">${a.alert_status}</span></td>
+          <td class="text-muted" style="font-size:0.72rem;white-space:nowrap">${a.created_at}</td>
+          <td><button class="btn btn-ghost btn-sm" onclick="openModal(${a.id})">Review</button></td>
+        </tr>`;
+    }).join('');
+
+    if (!data.data.length) {
+      tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:3rem;color:var(--text-muted)">
+        <div style="font-size:2rem;margin-bottom:0.5rem">✅</div>
+        No fraud alerts yet. Run a prediction or use Live Detection to generate alerts.
+      </td></tr>`;
+    }
+
+    document.getElementById('alertsPagination').innerHTML = buildPagination(data.total, page, 50, loadAlerts);
+
+  } catch (err) {
+    console.error(err);
+    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:2rem;color:var(--accent-red)">
+      ⚠ API offline — start Flask server (python api/app.py)
+    </td></tr>`;
+  }
+}
+
+function openModal(alertId) {
+  document.getElementById('modalAlertId').value = alertId;
+  document.getElementById('modalNotes').value = '';
+  document.getElementById('reviewModal').style.display = 'flex';
+}
+function closeModal() { document.getElementById('reviewModal').style.display = 'none'; }
+
+async function submitReview() {
+  const id     = document.getElementById('modalAlertId').value;
+  const status = document.getElementById('modalStatus').value;
+  const notes  = document.getElementById('modalNotes').value;
+  try {
+    await Api.updateAlert(id, { alert_status: status, notes });
+    closeModal();
+    showToast('Alert updated successfully', 'success');
+    loadAlerts(1);
+  } catch { showToast('Failed to update alert', 'error', '✗'); }
+}
+
+// Export
+document.getElementById('exportAlertsBtn').addEventListener('click', async () => {
+  try {
+    const data = await Api.getAlerts(1, 9999);
+    const h = ['ID','Ref','Card','Location','Amount','Model','Probability','Confidence','Fraud Type','Action','Status','Created At'];
+    const rows = data.data.map(a => [a.id, a.transaction_ref, a.card_number, a.atm_location, a.amount, a.model_used, a.fraud_probability, a.confidence_level, a.fraud_type_predicted||'', a.action_taken, a.alert_status, a.created_at]);
+    const csv = [h, ...rows].map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fraud_alerts.csv'; a.click();
+  } catch { showToast('Export failed', 'error', '✗'); }
+});
+
+(async () => {
+  const el = document.getElementById('api-status');
+  try {
+    const r = await fetch('http://127.0.0.1:5000/api/health');
+    el.textContent = r.ok ? 'Connected' : 'Error';
+    el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+  } catch { el.textContent = 'Offline'; el.style.color = 'var(--accent-red)'; }
+})();
+
+loadAlerts(1);
+</script>
+</body>
+</html>
