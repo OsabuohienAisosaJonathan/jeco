@@ -1,5 +1,5 @@
 /* api.js — Flask API client for ATM Fraud Detection System */
-const API_BASE = "https://jeco-o7z3.onrender.com/api";
+const API_BASE = "https://jeco-284w.onrender.com/api";
 
 const Api = {
   async get(path) {
